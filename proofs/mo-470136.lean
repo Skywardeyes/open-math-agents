@@ -1742,6 +1742,10 @@ private theorem sine_pair :
         apply integral_congr_ae
         filter_upwards with θ
         simpa only [f,excess,chord_eq_sin,S] using tent (-Real.log (chord θ))
+theorem clipped_log_sine_sq_integrable :
+    IntegrableOn (fun θ : ℝ => (max 0 (-Real.log (2*|Real.sin (θ/2)|)))^2/2) (Ioc 0 (2*Real.pi)) :=
+  sine_pair.1
+
 theorem meanIntegral_eq_log_sine :
     meanIntegral = (2*Real.pi)⁻¹ *
       ∫ θ in (0:ℝ)..2*Real.pi, (max 0 (-Real.log (2*|Real.sin (θ/2)|)))^2/2 :=
@@ -1837,6 +1841,403 @@ theorem probability_classical_limit
     Tendsto (OMA.S_mo_470136.prob a) atTop (𝓝 (7 / (18*a^2))) := by
   have h := probability_log_sine_limit ha
   rw [hvalue] at h
+  have he : 12 / (Real.pi^3 * a^2) * (7 * Real.pi^3 / 216) = 7 / (18*a^2) := by
+    field_simp [Real.pi_ne_zero]
+    ring
+  rwa [he] at h
+
+end MO470136
+end
+
+section
+open Set Filter Real
+open scoped Topology
+namespace MO470136.LogValue
+noncomputable section
+
+private theorem axis_ball {x : ℝ} (hx : 0<x) (h1 : x≤1) :
+    (x:ℂ) ∈ Metric.ball (2:ℂ) 2 := by
+  rw [Metric.mem_ball, dist_eq_norm, show (x:ℂ)-2 = ((x-2:ℝ):ℂ) by push_cast; ring,
+    Complex.norm_real,Real.norm_eq_abs,abs_of_nonpos (by linarith)]
+  linarith
+
+private theorem axis_im (F : ℂ → ℂ)
+    (hF : ∀ z ∈ Metric.ball (2:ℂ) 2, HasDerivAt F ((Complex.log z)^2/(1-z)) z)
+    {x : ℝ} (hx : 0<x) (h1 : x≤1) : (F (x:ℂ)).im = (F 1).im := by
+  let g (v : ℝ) := (F (v:ℂ)).im
+  have dg (v : ℝ) (hv : v∈Icc x 1) : HasDerivAt g 0 v := by
+    have hp : 0<v := hx.trans_le hv.1
+    have h := Complex.imCLM.hasFDerivAt.comp_hasDerivAt v
+      ((hF (v:ℂ) (axis_ball hp hv.2)).comp_ofReal)
+    have he : Complex.imCLM ((Complex.log (v:ℂ))^2/(1-(v:ℂ))) = 0 := by
+      rw [← Complex.ofReal_log hp.le]
+      rw [show 1-(v:ℂ) = ((1-v:ℝ):ℂ) by push_cast; ring,
+        ← Complex.ofReal_pow, ← Complex.ofReal_div]
+      rfl
+    rw [he] at h
+    exact h
+  have h := (convex_Icc x 1).norm_image_sub_le_of_norm_hasDerivWithin_le
+    (C:=0) (fun v hv => (dg v hv).hasDerivWithinAt) (fun v hv => by simp)
+    (left_mem_Icc.mpr h1) (right_mem_Icc.mpr h1)
+  simpa [g,Real.norm_eq_abs,abs_nonpos_iff,sub_eq_zero,eq_comm] using h
+
+private theorem vertical (F : ℂ → ℂ)
+    (hF : ∀ z ∈ Metric.ball (2:ℂ) 2, HasDerivAt F ((Complex.log z)^2/(1-z)) z)
+    {z : ℂ} (hz : z∈Metric.ball (2:ℂ) 2) (hx : 0<z.re) (hr : ‖z‖ ≤ 1/2) :
+    |(F z).im-(F 1).im| ≤ 2*(-Real.log z.re+π)^2*‖z‖ := by
+  let x := z.re
+  let S := segment ℝ (x:ℂ) z
+  have hxnorm : x ≤ ‖z‖ := Complex.re_le_norm _
+  have hx1 : x≤1 := by linarith
+  have hbS : S ⊆ Metric.ball (2:ℂ) 2 :=
+    (convex_ball (2:ℂ) 2).segment_subset (axis_ball hx hx1) hz
+  have hmS : S ⊆ Metric.closedBall (0:ℂ) ‖z‖ := by
+    apply (convex_closedBall (0:ℂ) ‖z‖).segment_subset
+    · simpa [Metric.mem_closedBall,abs_of_pos hx,x] using hxnorm
+    · simp [Metric.mem_closedBall]
+  have hre (w : ℂ) (hw : w∈S) : w.re = x := by
+    obtain ⟨c,d,hc,hd,hcd,rfl⟩ := hw
+    simp [Complex.add_re, Complex.real_smul, x, ←add_mul, hcd]
+  have hder (w : ℂ) (hw : w∈S) : ‖(Complex.log w)^2/(1-w)‖ ≤ 2*(-Real.log x+π)^2 := by
+    have hle : ‖w‖≤‖z‖ := by simpa [Metric.mem_closedBall] using hmS hw
+    have hlo : x≤‖w‖ := (hre w hw) ▸ Complex.re_le_norm w
+    have hlog : |Real.log ‖w‖| ≤ -Real.log x := by
+      rw [abs_of_nonpos (Real.log_nonpos (norm_nonneg _) (by linarith))]
+      exact neg_le_neg (Real.log_le_log hx hlo)
+    have hn : ‖Complex.log w‖ ≤ -Real.log x + π := by
+      apply (Complex.norm_le_abs_re_add_abs_im _).trans
+      simpa [Complex.log_re, Complex.log_im] using add_le_add hlog (Complex.abs_arg_le_pi w)
+    have hden : 1/2 ≤ ‖1-w‖ := by
+      have h := norm_sub_norm_le (1:ℂ) w
+      rw [norm_one] at h
+      linarith
+    rw [norm_div, norm_pow,div_le_iff₀ (by linarith)]
+    nlinarith [sq_nonneg (-Real.log x+π), mul_nonneg (sq_nonneg (-Real.log x+π))
+      (sub_nonneg.mpr hden),sq_le_sq' (by linarith [norm_nonneg (Complex.log w)]) hn]
+  have h := (convex_segment (x:ℂ) z).norm_image_sub_le_of_norm_hasDerivWithin_le
+    (fun w hw => (hF w (hbS hw)).hasDerivWithinAt) hder
+    (left_mem_segment ℝ _ _) (right_mem_segment ℝ _ _)
+  have hd : ‖z-(x:ℂ)‖ ≤ ‖z‖ := by
+    rw [show z-(x:ℂ) = (z.im:ℂ)*Complex.I by apply Complex.ext <;> simp [x], norm_mul]
+    simpa using Complex.abs_im_le_norm z
+  rw [← axis_im F hF hx hx1]
+  exact (Complex.abs_im_le_norm (F z - F (x:ℂ))).trans
+    (h.trans (mul_le_mul_of_nonneg_left hd (by positivity)))
+
+private theorem small_log :
+    Tendsto (fun r : ℝ => 2*(-2*(Real.log r * Real.sqrt r) +
+      (Real.log 2 + π)*Real.sqrt r)^2) (𝓝[>] 0) (𝓝 0) := by
+  have hlog : Tendsto (fun r : ℝ => Real.log r * Real.sqrt r) (𝓝[>] 0) (𝓝 0) := by
+    simpa only [Real.sqrt_eq_rpow] using
+      (tendsto_log_mul_rpow_nhdsGT_zero (r:= (1:ℝ)/2) (by norm_num))
+  have hs : Tendsto Real.sqrt (𝓝[>] (0:ℝ)) (𝓝 0) := by
+    simpa using (Real.continuous_sqrt.continuousAt : ContinuousAt Real.sqrt 0).tendsto.mono_left
+      (nhdsWithin_le_nhds : (𝓝[>] (0:ℝ)) ≤ 𝓝 0)
+  simpa using ((((hlog.const_mul (-2)).add (hs.const_mul (Real.log 2+π))).pow 2).const_mul 2)
+
+theorem endpoint_im (F : ℂ → ℂ)
+    (hF : ∀ z ∈ Metric.ball (2:ℂ) 2, HasDerivAt F ((Complex.log z)^2/(1-z)) z) :
+    Tendsto (fun t : ℝ => (F (1-Complex.exp ((t:ℂ)*Complex.I))).im)
+      (𝓝[>] 0) (𝓝 (F 1).im) := by
+  let z (t : ℝ) : ℂ := 1-Complex.exp ((t:ℂ)*Complex.I)
+  have eRe (t : ℝ) : (z t).re = 1-Real.cos t := by
+    simp [z, Complex.exp_mul_I, ←Complex.ofReal_cos]
+  have en (t : ℝ) : ‖z t‖^2 = 2*(z t).re := by
+    have h := Complex.sq_norm_sub_sq_re (Complex.exp ((t:ℂ)*Complex.I))
+    rw [Complex.norm_exp] at h
+    simp only [Complex.mul_re,Complex.ofReal_re,Complex.I_re,mul_zero,Complex.ofReal_im,
+      Complex.I_im,zero_mul,sub_self,Real.exp_zero] at h
+    have hh := Complex.sq_norm_sub_sq_re (z t)
+    simp only [z,Complex.sub_re,Complex.one_re,Complex.sub_im,Complex.one_im] at hh ⊢
+    nlinarith
+  have hpositive : ∀ᶠ t in 𝓝[>] (0:ℝ), 0 < (z t).re := by
+    filter_upwards [self_mem_nhdsWithin,
+      (eventually_lt_nhds (show (0:ℝ)<π from pi_pos)).filter_mono nhdsWithin_le_nhds] with t ht htπ
+    rw [eRe]
+    have hcos := Real.strictAntiOn_cos (show 0∈Icc (0:ℝ) π from ⟨le_rfl,pi_pos.le⟩)
+      (show t∈Icc (0:ℝ) π from ⟨ht.le,htπ.le⟩) ht
+    simpa using sub_pos.mpr hcos
+  have hz0 : Tendsto (fun t => ‖z t‖) (𝓝[>] (0:ℝ)) (𝓝 0) := by
+    have hc : Continuous (fun t => ‖z t‖) := by unfold z; fun_prop
+    simpa [z] using ((hc.continuousAt : ContinuousAt (fun t => ‖z t‖) 0).tendsto.mono_left
+      (nhdsWithin_le_nhds : (𝓝[>] (0:ℝ)) ≤ 𝓝 0))
+  have hzGT : Tendsto (fun t => ‖z t‖) (𝓝[>] (0:ℝ)) (𝓝[>] 0) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨hz0,?_⟩
+    filter_upwards [hpositive] with t ht
+    exact lt_of_lt_of_le ht (Complex.re_le_norm _)
+  rw [Metric.tendsto_nhds]
+  intro ε hε
+  filter_upwards [(Metric.tendsto_nhds.mp (small_log.comp hzGT) ε hε),
+    hpositive, hz0.eventually_lt_const (by norm_num : (0:ℝ)<1/2)] with t ht hx hr
+  have hnorm : 0 < ‖z t‖ := hx.trans_le (Complex.re_le_norm _)
+  have hball : z t ∈ Metric.ball (2:ℂ) 2 := by
+    rw [Metric.mem_ball, dist_eq_norm]
+    have h := Complex.sq_norm_sub_sq_re ((z t)-2)
+    have h' := Complex.sq_norm_sub_sq_re (z t)
+    norm_num [Complex.sub_re, Complex.sub_im] at h
+    nlinarith [en t, norm_nonneg ((z t)-2)]
+  have he : (z t).re = ‖z t‖^2 / 2 := by linarith [en t]
+  have hlog : Real.log (z t).re = 2 * Real.log ‖z t‖ - Real.log 2 := by
+    rw [he,Real.log_div (pow_ne_zero _ hnorm.ne') (by norm_num),Real.log_pow]
+    norm_num
+  have hb := vertical F hF hball hx hr.le
+  rw [hlog] at hb
+  have heq : 2 * (-(2 * Real.log ‖z t‖ - Real.log 2) + π)^2 * ‖z t‖ =
+      2 * (-2 * (Real.log ‖z t‖ * Real.sqrt ‖z t‖) +
+      (Real.log 2+π)*Real.sqrt ‖z t‖)^2 := by
+    nlinarith only [show (-(2*Real.log ‖z t‖-Real.log 2)+π)^2 * (Real.sqrt ‖z t‖)^2 =
+      (-(2*Real.log ‖z t‖-Real.log 2)+π)^2 * ‖z t‖ by rw [Real.sq_sqrt hnorm.le]]
+  change dist (F (z t)).im (F 1).im < ε
+  rw [Real.dist_eq]
+  have hh := hb.trans_eq heq
+  simp only [Function.comp_apply,Real.dist_eq,sub_zero] at ht
+  exact lt_of_le_of_lt (hh.trans (le_abs_self _)) (by simpa using ht)
+
+end
+end MO470136.LogValue
+end
+
+section
+open Set Filter Real MeasureTheory
+open scoped Topology
+namespace MO470136.LogValue
+
+theorem log_sine_sq_integrable :
+    IntervalIntegrable (fun t : ℝ => (Real.log (2*Real.sin (t/2)))^2) volume 0 (π/3) := by
+  have pp := Real.pi_pos
+  apply (intervalIntegrable_iff_integrableOn_Ioc_of_le (by positivity : (0:ℝ)≤π/3)).mpr
+  have h := MO470136.clipped_log_sine_sq_integrable.mono_set
+    (show Ioc (0:ℝ) (π/3) ⊆ Ioc 0 (2*π) from fun t ht => ⟨ht.1,by linarith [ht.2]⟩)
+  apply (h.const_mul 2).congr
+  filter_upwards [ae_restrict_mem (μ:= (volume : Measure ℝ)) measurableSet_Ioc] with t ht
+  have hs := Real.sin_le_sin_of_le_of_le_pi_div_two (x:=t/2) (y:=π/6)
+    (by linarith [ht.1]) (by linarith) (by linarith [ht.2])
+  rw [Real.sin_pi_div_six] at hs
+  have hn := Real.sin_nonneg_of_nonneg_of_le_pi
+    (by linarith [ht.1] : 0 ≤ t/2) (by linarith [ht.2])
+  have hlog := Real.log_nonpos (mul_nonneg (by norm_num : 0 ≤ (2:ℝ)) hn)
+    (by linarith : 2*Real.sin (t/2) ≤ 1)
+  simp [abs_of_nonneg hn, max_eq_right (neg_nonneg.mpr hlog)]
+  ring
+
+end MO470136.LogValue
+end
+
+section
+open Real Set Filter MeasureTheory
+open scoped Topology
+namespace MO470136.LogValue
+
+noncomputable def zA (t : ℝ) : ℂ := 1-Complex.exp ((t:ℂ)*Complex.I)
+noncomputable def zB (t : ℝ) : ℂ := Complex.exp (-((t:ℂ)*Complex.I))
+
+theorem primitive_exists : ∃ F : ℂ → ℂ, ∀ z ∈ Metric.ball (2:ℂ) 2,
+    HasDerivAt F ((Complex.log z)^2/(1-z)) z := by
+  have hd : DifferentiableOn ℂ Complex.log (Metric.ball (2:ℂ) 2) := by
+    intro z hz
+    apply (Complex.hasDerivAt_log _).differentiableAt.differentiableWithinAt
+    apply Complex.mem_slitPlane_iff.mpr (Or.inl ?_)
+    rw [Metric.mem_ball, dist_comm, dist_eq_norm] at hz
+    have hr := Complex.re_le_norm (2-z)
+    norm_num [Complex.sub_re] at hr
+    linarith
+  have h1 : (1:ℂ) ∈ Metric.ball 2 2 := by
+    rw [Metric.mem_ball, dist_eq_norm]
+    norm_num
+  have hs := (Complex.differentiableOn_dslope (Metric.isOpen_ball.mem_nhds h1)).mpr hd
+  have he : (fun z : ℂ => Complex.log z ^ 2 / (1-z)) = fun z => -(Complex.log z) * dslope Complex.log 1 z := by
+    ext z
+    by_cases hz : z = 1
+    · simp [hz]
+    · rw [dslope_of_ne _ hz, slope_def_module]
+      simp only [Complex.log_one,sub_zero,smul_eq_mul]
+      field_simp [sub_ne_zero.mpr hz,sub_ne_zero.mpr (Ne.symm hz)]
+      ring
+  change Complex.IsExactOn (fun z : ℂ => Complex.log z ^ 2 / (1-z)) _
+  rw [he]
+  exact (hd.neg.mul hs).isExactOn_ball
+
+private theorem zA_re (t : ℝ) : (zA t).re = 1 - Real.cos t := by
+  simp [zA,Complex.exp_re]
+private theorem zA_im (t : ℝ) : (zA t).im = -Real.sin t := by
+  simp [zA,Complex.exp_im]
+private theorem zB_re (t : ℝ) : (zB t).re = Real.cos t := by
+  simp [zB,Complex.exp_re]
+private theorem zB_im (t : ℝ) : (zB t).im = -Real.sin t := by
+  simp [zB,Complex.exp_im]
+
+theorem zA_mem {t : ℝ} (ht : 0<t) (hp : t ≤ Real.pi/3) : zA t ∈ Metric.ball (2:ℂ) 2 := by
+  rw [Metric.mem_ball,dist_eq_norm]
+  have hc : Real.cos t < 1 := by
+    simpa using Real.cos_lt_cos_of_nonneg_of_le_pi (x:=0) (by norm_num) (by linarith [Real.pi_pos]) ht
+  have hsq := Complex.sq_norm (zA t - 2)
+  norm_num only [Complex.normSq_apply,Complex.sub_re,Complex.sub_im,zA_re,zA_im,Complex.re_ofNat,Complex.im_ofNat] at hsq
+  nlinarith [Real.sin_sq_add_cos_sq t, norm_nonneg (zA t - 2)]
+
+theorem zB_mem {t : ℝ} (ht : 0 ≤ t) (hp : t ≤ Real.pi/3) : zB t ∈ Metric.ball (2:ℂ) 2 := by
+  rw [Metric.mem_ball,dist_eq_norm]
+  have hc := Real.cos_le_cos_of_nonneg_of_le_pi ht (by linarith [Real.pi_pos]) hp
+  rw [Real.cos_pi_div_three] at hc
+  have hsq := Complex.sq_norm (zB t - 2)
+  norm_num only [Complex.normSq_apply,Complex.sub_re,Complex.sub_im,zB_re,zB_im,Complex.re_ofNat,Complex.im_ofNat] at hsq
+  nlinarith [Real.sin_sq_add_cos_sq t,norm_nonneg (zB t - 2)]
+
+theorem meet : zA (Real.pi/3) = zB (Real.pi/3) := by
+  apply Complex.ext
+  · rw [zA_re,zB_re,Real.cos_pi_div_three]; norm_num
+  · rw [zA_im,zB_im]
+
+theorem log_zA {t : ℝ} (ht : 0<t) (hp : t ≤ Real.pi/3) :
+    Complex.log (zA t) = (Real.log (2*Real.sin (t/2)) : ℂ) + ((t/2-Real.pi/2 : ℝ) : ℂ)*Complex.I := by
+  have hsin : 0 < Real.sin (t/2) := Real.sin_pos_of_pos_of_lt_pi (by linarith) (by linarith [Real.pi_pos])
+  let w : ℂ := (Real.log (2*Real.sin (t/2)) : ℂ) + ((t/2-Real.pi/2 : ℝ) : ℂ)*Complex.I
+  have hwr : w.re = Real.log (2*Real.sin (t/2)) := by simp [w]
+  have hwi : w.im = t/2-Real.pi/2 := by simp [w]
+  have hE : Complex.exp w = zA t := by
+    apply Complex.ext
+    · rw [Complex.exp_re,hwr,hwi,Real.exp_log (by positivity),Real.cos_sub,zA_re]
+      simp only [Real.cos_pi_div_two,mul_zero,Real.sin_pi_div_two,mul_one,zero_add]
+      have he := Real.cos_two_mul (t/2)
+      rw [show 2*(t/2)=t by ring] at he
+      nlinarith [Real.sin_sq_add_cos_sq (t/2)]
+    · rw [Complex.exp_im,hwr,hwi,Real.exp_log (by positivity),Real.sin_sub,zA_im]
+      simp only [Real.cos_pi_div_two,mul_zero,Real.sin_pi_div_two,mul_one,zero_sub]
+      have he := Real.sin_two_mul (t/2)
+      rw [show 2*(t/2)=t by ring] at he
+      linarith
+  rw [← hE]
+  apply Complex.log_exp
+  · simp [w]; linarith [Real.pi_pos]
+  · simp [w]; linarith [Real.pi_pos]
+
+private theorem im_along {e : ℂ → ℂ} {a : ℂ} {x : ℝ} (h : HasDerivAt e a (x:ℂ)) :
+    HasDerivAt (fun t : ℝ => (e t).im) a.im x :=
+  Complex.imCLM.hasFDerivAt.comp_hasDerivAt x h.comp_ofReal
+
+theorem deriv_A (F : ℂ → ℂ) (hF : ∀ z ∈ Metric.ball (2:ℂ) 2, HasDerivAt F ((Complex.log z)^2/(1-z)) z)
+    {t : ℝ} (ht : 0<t) (hp : t ≤ Real.pi/3) :
+    HasDerivAt (fun x => (F (zA x)).im)
+      ((t/2-Real.pi/2)^2 - (Real.log (2*Real.sin (t/2)))^2) t := by
+  let E := Complex.exp ((t:ℂ)*Complex.I)
+  have hpath : HasDerivAt (fun z : ℂ => 1-Complex.exp (z*Complex.I)) (-(E*Complex.I)) (t:ℂ) := by
+    simpa [E] using (((hasDerivAt_id (t:ℂ)).mul_const Complex.I).cexp.const_sub (1:ℂ))
+  have hd := im_along ((hF _ (zA_mem ht hp)).comp (t:ℂ) hpath)
+  have hh : ((Complex.log (zA t))^2/(1-zA t))*(-(E*Complex.I)) =
+      -((Complex.log (zA t))^2)*Complex.I := by
+    have hE : E ≠ 0 := Complex.exp_ne_zero _
+    change (Complex.log (zA t))^2/(1-(1-E))*(-(E*Complex.I)) = _
+    rw [sub_sub_cancel]
+    field_simp
+  convert hd using 1 <;> try rfl
+  rw [hh,log_zA ht hp]
+  simp [pow_two,Complex.mul_re,Complex.mul_im]
+
+theorem deriv_B (F : ℂ → ℂ) (hF : ∀ z ∈ Metric.ball (2:ℂ) 2, HasDerivAt F ((Complex.log z)^2/(1-z)) z)
+    {t : ℝ} (ht : 0<t) (hp : t ≤ Real.pi/3) :
+    HasDerivAt (fun x => (F (zB x)).im) (-t^2/2) t := by
+  let z := zB t
+  have hpath : HasDerivAt (fun w : ℂ => Complex.exp (-(w*Complex.I))) (z*(-Complex.I)) (t:ℂ) := by
+    simpa [z,zB] using (((hasDerivAt_id (t:ℂ)).mul_const Complex.I).neg.cexp)
+  have hd := im_along ((hF _ (zB_mem ht.le hp)).comp (t:ℂ) hpath)
+  have hlog : Complex.log z = -((t:ℂ)*Complex.I) := by
+    apply Complex.log_exp <;> simp <;> linarith [Real.pi_pos]
+  have hzre : (z/(1-z)).re = -(1/2:ℝ) := by
+    have hc : Real.cos t < 1 := by
+      simpa using Real.cos_lt_cos_of_nonneg_of_le_pi (x:=0) (by norm_num) (by linarith [Real.pi_pos]) ht
+    have hnorm : Complex.normSq (1-z) = 2-2*Real.cos t := by
+      simp only [Complex.normSq_apply,Complex.sub_re,Complex.sub_im,Complex.one_re,Complex.one_im,z,zB_re,zB_im]
+      nlinarith [Real.sin_sq_add_cos_sq t]
+    rw [Complex.div_re,hnorm]
+    simp only [Complex.sub_re,Complex.sub_im,Complex.one_re,Complex.one_im,z,zB_re,zB_im]
+    have hn : 2-2*Real.cos t ≠ 0 := by linarith
+    rw [← add_div, div_eq_iff hn]
+    nlinarith [Real.sin_sq_add_cos_sq t]
+  have hh : ((Complex.log z)^2/(1-z))*(z*(-Complex.I)) = (t:ℂ)^2*(z/(1-z))*Complex.I := by
+    rw [hlog]
+    simp only [neg_sq,mul_pow,Complex.I_sq]
+    ring
+  convert hd using 1 <;> try rfl
+  change _ = (((Complex.log z)^2/(1-z))*(z*(-Complex.I))).im
+  rw [hh,Complex.mul_I_im,Complex.mul_re,hzre]
+  simp [← Complex.ofReal_pow]
+  ring
+
+end MO470136.LogValue
+end
+
+section
+open Real Set Filter MeasureTheory
+open scoped Topology
+namespace MO470136.LogValue
+
+/-- The classical cubic log-sine value, from a holomorphic primitive on the disk B(2,2). -/
+theorem log_sine_special_value :
+    (∫ x in (0:ℝ)..(Real.pi/6), (Real.log (2*Real.sin x))^2) = 7*Real.pi^3/216 := by
+  obtain ⟨F,hF⟩ := primitive_exists
+  let v := Real.pi/3
+  have hv : 0<v := by dsimp [v]; positivity
+  let P := fun x : ℝ => (x/2-Real.pi/2)^2
+  let A := fun x : ℝ => (F (zA x)).im
+  let B := fun x : ℝ => (F (zB x)).im
+  have hP : Continuous P := by unfold P; fun_prop
+  have cA : Continuous zA := by unfold zA; fun_prop
+  have cB : Continuous zB := by unfold zB; fun_prop
+  have aend : Tendsto A (𝓝[<] v) (𝓝 (A v)) :=
+    (Complex.continuous_im.continuousAt.comp ((hF _ (zA_mem hv le_rfl)).continuousAt.comp
+      cA.continuousAt)).continuousWithinAt
+  have bend {x : ℝ} (hl : 0 ≤ x) (hr : x ≤ v) : ContinuousAt B x :=
+    Complex.continuous_im.continuousAt.comp ((hF _ (zB_mem hl hr)).continuousAt.comp cB.continuousAt)
+  have ha : (∫ x in (0:ℝ)..v, P x-(Real.log (2*Real.sin (x/2)))^2) = A v-(F 1).im := by
+    apply intervalIntegral.integral_eq_sub_of_hasDerivAt_of_tendsto hv
+    · intro t ht
+      exact deriv_A F hF ht.1 ht.2.le
+    · exact (hP.intervalIntegrable _ _).sub log_sine_sq_integrable
+    · exact endpoint_im F hF
+    · exact aend
+  have hb : (∫ x in (0:ℝ)..v, -x^2/2) = B v-B 0 := by
+    apply intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le hv.le
+    · exact fun x hx => (bend hx.1 hx.2).continuousWithinAt
+    · intro t ht
+      exact deriv_B F hF ht.1 ht.2.le
+    · exact (by fun_prop : Continuous (fun x : ℝ => -x^2/2)).intervalIntegrable _ _
+  have hpoly : (∫ x in (0:ℝ)..v, P x) = (v-Real.pi)^3/12-(-Real.pi)^3/12 := by
+    have hqd (x : ℝ) : HasDerivAt (fun u : ℝ => (u-Real.pi)^3/12) (P x) x := by
+      convert ((((hasDerivAt_id x).sub_const Real.pi).pow 3).div_const 12) using 1 <;>
+        first | rfl | (change (x/2-Real.pi/2)^2 = (3:ℝ)*(x-Real.pi)^2*1/12; ring)
+    simpa only [zero_sub] using (intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _ => hqd x) (hP.intervalIntegrable 0 v))
+  have hpB : (∫ x in (0:ℝ)..v, -x^2/2) = -v^3/6 := by
+    have hqd (x : ℝ) : HasDerivAt (fun u : ℝ => -u^3/6) (-x^2/2) x := by
+      convert ((((hasDerivAt_id x).pow 3).neg).div_const 6) using 1 <;>
+        first | rfl | (change -x^2/2 = -((3:ℝ)*x^2*1)/6; ring)
+    simpa using (intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _ => hqd x) ((by fun_prop : Continuous (fun x : ℝ => -x^2/2)).intervalIntegrable 0 v))
+  have hmeet : A v = B v := congrArg (fun z => (F z).im) meet
+  have hzero : B 0 = (F 1).im := by simp [B,zB]
+  rw [intervalIntegral.integral_sub (hP.intervalIntegrable _ _) log_sine_sq_integrable,hpoly] at ha
+  rw [hpB,hzero] at hb
+  rw [hmeet] at ha
+  let f := fun x : ℝ => (Real.log (2*Real.sin x))^2
+  have hsub := intervalIntegral.integral_comp_div (a:=0) (b:=v) f (by norm_num : (2:ℝ) ≠ 0)
+  rw [zero_div,show v/2=Real.pi/6 by dsimp [v];ring,smul_eq_mul] at hsub
+  change (∫ x in (0:ℝ)..v, (Real.log (2*Real.sin (x/2)))^2) = 2*(∫ x in (0:ℝ)..(Real.pi/6), f x) at hsub
+  rw [hsub] at ha
+  change (∫ x in (0:ℝ)..(Real.pi/6), f x) = _
+  dsimp [v] at ha hb
+  linarith only [ha,hb]
+
+end MO470136.LogValue
+
+namespace MO470136
+
+theorem probability_exact_limit {a : ℝ} (ha : 1 ≤ a) :
+    Tendsto (OMA.S_mo_470136.prob a) atTop (𝓝 (7 / (18*a^2))) :=
+  probability_classical_limit LogValue.log_sine_special_value ha
+
+theorem probability_exact_error {a b : ℝ} (ha : 1 ≤ a) (hb : 0 < b) :
+    |OMA.S_mo_470136.prob a b - 7/(18*a^2)| ≤ 48/(Real.pi*a*b) := by
+  have h := probability_log_sine_error ha hb
+  rw [LogValue.log_sine_special_value] at h
   have he : 12 / (Real.pi^3 * a^2) * (7 * Real.pi^3 / 216) = 7 / (18*a^2) := by
     field_simp [Real.pi_ne_zero]
     ring
