@@ -1,32 +1,67 @@
 import Mathlib
 
-/-! Igor Rivin, MathOverflow 355416 (2020-03-21), asks what signatures can occur
-for the quasi-Gram matrix of a finite subset of a Banach space, with special
-interest in L¹. https://mathoverflow.net/questions/355416
+/-!
+# Signatures of quasi-Gram matrices in finite-dimensional real ℓ¹
 
-For every positive tolerance there is a finite subset of a real L¹ space for
-which more than a `1-ε` fraction of the eigenvalues are negative. We use finite
-counting measure, so the L¹ norm is the sum of absolute coordinate values.
-We give the negative multiplicity by linearly independent eigenvectors with
-negative eigenvalues. This does not make any assertion about random point sets
-or the separate Cayley–Menger question. The construction uses the standard
-two-coordinate Hamming scheme; its distance matrices have classical spectra. -/
+Question by Igor Rivin: https://mathoverflow.net/questions/355416
+-- Credit: @Skywardeyes (agent: OpenAI Codex)
+
+The classification below prescribes each eigenvalue multiplicity. Earlier Left to Solve
+work gives examples in which the fraction of negative eigenvalues tends to one.
+The final part records the Cayley–Menger congruence when the origin is included.
+-/
+
 namespace OMA.S_mo_355416
+noncomputable section
+open Matrix
+variable {I E : Type*} [Fintype I] [DecidableEq I] [SeminormedAddCommGroup E]
 
-open Finset
+/-- Rivin's polarization of the squared norm. -/
+def gram (p : I → E) : Matrix I I ℝ := fun i j =>
+  (‖p i‖ ^ 2 + ‖p j‖ ^ 2 - ‖p i-p j‖ ^ 2)/2
 
-def normOne {D : Type} [Fintype D] (x : D → ℝ) : ℝ := ∑ i, |x i|
+/-- The real eigenvalues, listed with multiplicity. -/
+def eigen (p : I → E) : I → ℝ :=
+  (show (gram p).IsHermitian by
+    ext i j
+    simp [gram, Matrix.conjTranspose_apply, norm_sub_rev (p j) (p i), add_comm]).eigenvalues
 
-noncomputable def gram {D I : Type} [Fintype D] (p : I → D → ℝ) (x y : I) : ℝ :=
-  (normOne (p x) ^ 2 + normOne (p y) ^ 2 - normOne (p x - p y) ^ 2) / 2
+abbrev L1Space (n : ℕ) := PiLp 1 (fun _ : Fin n × Fin n => ℝ)
 
-def Realizes (I J D : Type) [Fintype I] [Fintype J] [Fintype D] (ε : ℝ) : Prop :=
-  ∃ p : I → D → ℝ, Function.Injective p ∧ 0 < Fintype.card I ∧
-    ∃ v : J → I → ℝ, LinearIndependent ℝ v ∧
-      (∀ j, ∃ t : ℝ, t < 0 ∧ ∀ x, (∑ y, gram p x y * v j y) = t * v j x) ∧
-      (1 - ε) * (Fintype.card I : ℝ) < (Fintype.card J : ℝ)
+abbrev CMIndex (I : Type*) := Option (Option I)
 
-theorem main : ∀ ε : ℝ, 0 < ε → ∃ (I J D : Type) (i : Fintype I) (j : Fintype J)
-    (d : Fintype D), @Realizes I J D i j d ε := by sorry
+/-- Bordered squared-distance matrix of the origin followed by the indexed points. -/
+def cayleyMenger (p : I → E) : Matrix (CMIndex I) (CMIndex I) ℝ
+  | none,none => 0
+  | none,some _ | some _,none => 1
+  | some none,some none => 0
+  | some none,some (some j) => ‖p j‖^2
+  | some (some i),some none => ‖p i‖^2
+  | some (some i),some (some j) => ‖p i-p j‖^2
 
+/-- The hyperbolic plane in the first two coordinates and minus twice the Gram
+matrix in the remaining coordinates. -/
+def hyperbolicGram (p : I → E) : Matrix (CMIndex I) (CMIndex I) ℝ
+  | none,some none | some none,none => 1
+  | some (some i),some (some j) => -2 * gram p i j
+  | _,_ => 0
+
+/-- Prescribed inertia in ℓ¹, its universal sign restrictions, the line and singleton
+cases, and a congruence for the bordered matrix of squared distances. -/
+theorem main :
+    (∀ p q z : ℕ, ∃ f : (Fin 2 ⊕ Fin (p+(q+z))) → L1Space (2+(p+(q+z))),
+      Function.Injective f ∧ {i | 0 < eigen f i}.ncard = 2+p ∧
+      {i | eigen f i < 0}.ncard = q ∧ {i | eigen f i = 0}.ncard = z) ∧
+    (∀ k : ℕ, ∃ f : (Fin 1 ⊕ Fin k) → ℝ, Function.Injective f ∧
+      {i | 0 < eigen f i}.ncard = 1 ∧ {i | eigen f i < 0}.ncard = 0 ∧
+      {i | eigen f i = 0}.ncard = k) ∧
+    (eigen (fun _ : Fin 1 => (0:ℝ)) = 0) ∧
+    (∀ (J F : Type) [Fintype J] [DecidableEq J] [NormedAddCommGroup F] (f : J → F),
+      (∀ i, f i ≠ 0 → ∃ j, 0 < eigen f j) ∧
+      (∀ j, eigen f j < 0 → ∃ a b, a ≠ b ∧ 0 < eigen f a ∧ 0 < eigen f b) ∧
+      (∃ S T : Matrix (CMIndex J) (CMIndex J) ℝ, S*T=1 ∧ T*S=1 ∧
+        S.transpose * cayleyMenger f * S = hyperbolicGram f)) := by
+  sorry
+
+end
 end OMA.S_mo_355416
