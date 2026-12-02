@@ -771,6 +771,368 @@ theorem binary_grid_lower {C : ℝ} (hC : 0≤C) (r : ℕ) (decode : (Fin r → 
 end MO286174
 end
 
+section
+open MeasureTheory Filter
+open scoped Topology
+namespace MO286174
+
+variable {Ω : Type*} [m : MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]
+  {ℱ : Filtration ℕ m} {M : ℕ → Ω → ℝ}
+
+def TerminalBand (H : ℕ → MeasurableSpace Ω) (z : Ω → ℝ)
+    (n : ℕ) (a b : Ω → ℝ) : Prop :=
+  Measurable[H n] a ∧ Measurable[H n] b ∧ ∀ᵐ ω ∂μ, a ω ≤ z ω ∧ z ω ≤ b ω
+
+def LeastTerminalBand (H : ℕ → MeasurableSpace Ω) (z : Ω → ℝ)
+    (n : ℕ) (a b : Ω → ℝ) : Prop :=
+  TerminalBand (μ:=μ) H z n a b ∧ ∀ c d, TerminalBand (μ:=μ) H z n c d →
+    ∀ᵐ ω ∂μ, c ω ≤ a ω ∧ b ω ≤ d ω
+
+/-- No integrability is assumed of the proposed endpoints.  On the return
+implication the endpoints can be clipped on the exterior side before conditioning. -/
+theorem futureBand_iff_terminal (hM : Martingale M ℱ μ) {C : ℝ} (hC : 0≤C)
+    (hb : ∀ n, ∀ᵐ ω ∂μ, |M n ω| ≤ C) (n : ℕ) (a b : Ω → ℝ) :
+    FutureBand (μ:=μ) (observedHistory M) M n a b ↔
+      TerminalBand (μ:=μ) (observedHistory M) (ℱ.limitProcess M μ) n a b := by
+  let z := ℱ.limitProcess M μ
+  have hu := bounded_uniformIntegrable hM hC hb
+  have ht := hM.submartingale.ae_tendsto_limitProcess_of_uniformIntegrable hu
+  have hz : ∀ᵐ ω ∂μ, |z ω|≤C := by
+    filter_upwards [ht,ae_all_iff.mpr hb] with ω hw hall
+    exact le_of_tendsto' ((continuous_abs.tendsto _).comp hw) hall
+  have hzi : Integrable z μ :=
+    (integrable_const C).mono' Filtration.stronglyMeasurable_limit_process'.aestronglyMeasurable hz
+  have hinc : observedHistory M n ≤ ℱ n := by
+    apply iSup₂_le
+    intro k hk
+    exact (hM.stronglyMeasurable k).measurable.comap_le.trans (ℱ.mono hk)
+  constructor
+  · rintro ⟨ha,hd,hcover⟩
+    refine ⟨ha,hd,?_⟩
+    have hall (k : ℕ) := hcover (k+(n+1)) (by omega)
+    filter_upwards [ht,ae_all_iff.mpr hall] with ω hw hω
+    have hshift := hw.comp (tendsto_add_atTop_nat (n+1))
+    exact ⟨ge_of_tendsto' hshift (fun k => (hω k).1),le_of_tendsto' hshift (fun k => (hω k).2)⟩
+  · rintro ⟨ha,hd,hcover⟩
+    refine ⟨ha,hd,?_⟩
+    intro j hj
+    let l (ω : Ω) := max (-C) (a ω)
+    let u (ω : Ω) := min C (b ω)
+    have hac : Measurable[ℱ j] a := ha.mono (hinc.trans (ℱ.mono hj.le)) le_rfl
+    have hdc : Measurable[ℱ j] b := hd.mono (hinc.trans (ℱ.mono hj.le)) le_rfl
+    have hlm : StronglyMeasurable[ℱ j] l := (measurable_const.max hac).stronglyMeasurable
+    have hum : StronglyMeasurable[ℱ j] u := (measurable_const.min hdc).stronglyMeasurable
+    have hbr : ∀ᵐ ω ∂μ, (-C ≤ l ω ∧ l ω ≤ z ω) ∧ (z ω ≤ u ω ∧ u ω ≤ C) := by
+      filter_upwards [hz,hcover] with ω hw hh
+      obtain ⟨h0,h1⟩ := abs_le.mp hw
+      exact ⟨⟨le_max_left _ _,max_le h0 hh.1⟩,le_min h1 hh.2,min_le_left _ _⟩
+    have hli : Integrable l μ := (integrable_const C).mono'
+      ((hlm.mono (ℱ.le j)).aestronglyMeasurable) (by
+        filter_upwards [hbr,hz] with ω h1 h2
+        exact abs_le.mpr ⟨h1.1.1,h1.1.2.trans (abs_le.mp h2).2⟩)
+    have hui : Integrable u μ := (integrable_const C).mono'
+      ((hum.mono (ℱ.le j)).aestronglyMeasurable) (by
+        filter_upwards [hbr,hz] with ω h1 h2
+        exact abs_le.mpr ⟨(abs_le.mp h2).1.trans h1.2.1,h1.2.2⟩)
+    have hlow := condExp_mono (m:=ℱ j) hli hzi (hbr.mono (fun _ h => h.1.2))
+    have hhigh := condExp_mono (m:=ℱ j) hzi hui (hbr.mono (fun _ h => h.2.1))
+    rw [condExp_of_stronglyMeasurable (ℱ.le j) hlm hli] at hlow
+    rw [condExp_of_stronglyMeasurable (ℱ.le j) hum hui] at hhigh
+    filter_upwards [hlow,hhigh,hM.ae_eq_condExp_limitProcess hu j] with ω h₀ h₁ he
+    rw [he]
+    exact ⟨(le_max_right _ _).trans h₀,h₁.trans (min_le_right _ _)⟩
+
+theorem leastFutureBand_iff_terminal (hM : Martingale M ℱ μ) {C : ℝ} (hC : 0≤C)
+    (hb : ∀ n, ∀ᵐ ω ∂μ, |M n ω| ≤ C) (n : ℕ) (a b : Ω → ℝ) :
+    LeastFutureBand (μ:=μ) (observedHistory M) M n a b ↔
+      LeastTerminalBand (μ:=μ) (observedHistory M) (ℱ.limitProcess M μ) n a b := by
+  simp only [LeastFutureBand,LeastTerminalBand,futureBand_iff_terminal hM hC hb]
+
+omit [IsProbabilityMeasure μ] in
+theorem terminalBand_iff_contains_least {H : ℕ → MeasurableSpace Ω} {z : Ω → ℝ}
+    {n : ℕ} {l u a b : Ω → ℝ} (h : LeastTerminalBand (μ:=μ) H z n l u)
+    (ha : Measurable[H n] a) (hb : Measurable[H n] b) :
+    TerminalBand (μ:=μ) H z n a b ↔ ∀ᵐ ω ∂μ, a ω ≤ l ω ∧ u ω ≤ b ω := by
+  refine ⟨h.2 a b,fun he => ⟨ha,hb,?_⟩⟩
+  filter_upwards [he,h.1.2.2] with ω hw hz
+  exact ⟨hw.1.trans hz.1,hz.2.trans hw.2⟩
+
+omit [IsProbabilityMeasure μ] in
+theorem observed_band_nested {a b : ℕ → Ω → ℝ}
+    (h : ∀ n, LeastFutureBand (μ:=μ) (observedHistory M) M n (a n) (b n)) :
+    ∀ᵐ ω ∂μ, Monotone (fun n => a n ω) ∧ Antitone (fun n => b n ω) := by
+  have hs (i j : ℕ) : ∀ᵐ ω ∂μ, i≤j → a i ω≤a j ω ∧ b j ω≤b i ω := by
+    by_cases hij : i≤j
+    · have hinc : observedHistory M i ≤ observedHistory M j :=
+        biSup_mono (fun _ h => h.trans hij)
+      have hh := (h i).1
+      have hj := (h j).2 _ _ ⟨hh.1.mono hinc le_rfl,hh.2.1.mono hinc le_rfl,
+        fun k hk => hh.2.2 k (hij.trans_lt hk)⟩
+      exact hj.mono (fun _ hw _ => hw)
+    · simp [hij]
+  filter_upwards [ae_all_iff.mpr fun i => ae_all_iff.mpr (hs i)] with ω hw
+  exact ⟨fun i j hij => (hw i j hij).1, fun i j hij => (hw i j hij).2⟩
+
+/-- Almost surely the two gap limits are the distances from the martingale
+limit to the boundaries of the nested intersection. -/
+theorem endpoint_path_iff (hM : Martingale M ℱ μ) {C : ℝ} (hC : 0≤C)
+    (hb : ∀ n, ∀ᵐ ω ∂μ, |M n ω|≤C) {a b : ℕ → Ω → ℝ}
+    (h : ∀ n, LeastFutureBand (μ:=μ) (observedHistory M) M n (a n) (b n)) :
+    ∀ᵐ ω ∂μ, (Tendsto (fun n => M (n+1) ω-a n ω) atTop (𝓝 0) ∨
+      Tendsto (fun n => b n ω-M (n+1) ω) atTop (𝓝 0)) ↔
+      ℱ.limitProcess M μ ω = ⨆ n, a n ω ∨ ℱ.limitProcess M μ ω = ⨅ n, b n ω := by
+  have ht := hM.submartingale.ae_tendsto_limitProcess_of_uniformIntegrable
+    (bounded_uniformIntegrable hM hC hb)
+  have hs (n) := ((h n).1.2.2 (n+1) (Nat.lt_succ_self n)).and (hb (n+1))
+  filter_upwards [ht,ae_all_iff.mpr hs,observed_band_nested h] with ω hx hw hm
+  have hab : BddAbove (Set.range (fun n => a n ω)) :=
+    ⟨C,by rintro _ ⟨n,rfl⟩; exact (hw n).1.1.trans (abs_le.mp (hw n).2).2⟩
+  have hbb : BddBelow (Set.range (fun n => b n ω)) :=
+    ⟨-C,by rintro _ ⟨n,rfl⟩; exact (abs_le.mp (hw n).2).1.trans (hw n).1.2⟩
+  have hshift := hx.comp (tendsto_add_atTop_nat 1)
+  have hl := hshift.sub (tendsto_atTop_ciSup hm.1 hab)
+  have hu := (tendsto_atTop_ciInf hm.2 hbb).sub hshift
+  constructor
+  · rintro (hz|hz)
+    · exact Or.inl (sub_eq_zero.mp (tendsto_nhds_unique hl hz))
+    · exact Or.inr (sub_eq_zero.mp (tendsto_nhds_unique hu hz)).symm
+  · rintro (hz|hz)
+    · exact Or.inl (by simpa [hz] using hl)
+    · exact Or.inr (by simpa [hz] using hu)
+
+/-- The criterion does not depend on the chosen versions of the least intervals. -/
+theorem extreme_iff_terminal_endpoint (hM : Martingale M ℱ μ) {C : ℝ} (hC : 0≤C)
+    (hb : ∀ n, ∀ᵐ ω ∂μ, |M n ω|≤C) {a b : ℕ → Ω → ℝ}
+    (h : ∀ n, LeastFutureBand (μ:=μ) (observedHistory M) M n (a n) (b n)) :
+    HasExtremeConvergence (μ:=μ) (observedHistory M) M ↔
+      ∀ᵐ ω ∂μ, ℱ.limitProcess M μ ω = ⨆ n, a n ω ∨ ℱ.limitProcess M μ ω = ⨅ n, b n ω := by
+  have hc := endpoint_path_iff hM hC hb h
+  constructor
+  · intro he
+    filter_upwards [he a b h,hc] with ω hω hi
+    exact hi.mp hω
+  · intro he a' b' h'
+    have hh (n : ℕ) : ∀ᵐ ω ∂μ, a n ω = a' n ω ∧ b n ω = b' n ω := by
+      filter_upwards [(h n).2 _ _ (h' n).1,(h' n).2 _ _ (h n).1] with ω h0 h1
+      exact ⟨le_antisymm h1.1 h0.1,le_antisymm h0.2 h1.2⟩
+    filter_upwards [he,hc,ae_all_iff.mpr hh] with ω heω hcω hω
+    simpa only [← fun n => (hω n).1,← fun n => (hω n).2] using hcω.mpr heω
+
+end MO286174
+end
+
+section
+open Finset MeasureTheory Filter
+open scoped Topology ENNReal
+noncomputable section
+namespace MO286174.Polya
+
+/-- The probability of a particular chronological sequence with r red draws. -/
+def historyWeight (n r : ℕ) : ℝ :=
+  (r.factorial : ℝ) * (n-r).factorial / (n+1).factorial
+
+/-- The urn begins with one ball of each color. -/
+def redFraction (n r : ℕ) : ℝ := ((r:ℝ)+1)/(n+2)
+
+theorem historyWeight_pos (n r : ℕ) : 0<historyWeight n r := by
+  unfold historyWeight
+  positivity
+
+theorem redFraction_mem {n r : ℕ} (hr : r≤n) : 0<redFraction n r ∧ redFraction n r<1 := by
+  unfold redFraction
+  exact ⟨by positivity,(div_lt_one (by positivity)).mpr (by exact_mod_cast (show r+1<n+2 by omega))⟩
+
+theorem step_red (n r : ℕ) : historyWeight (n+1) (r+1) = historyWeight n r * redFraction n r := by
+  simp only [historyWeight, redFraction,Nat.add_sub_add_right,
+    Nat.factorial_succ r,Nat.factorial_succ (n+1),Nat.cast_mul,Nat.cast_add,Nat.cast_one]
+  have hf : ((n+1).factorial:ℝ) ≠ 0 := by positivity
+  field_simp
+  ring
+
+theorem step_blue {n r : ℕ} (hr : r≤n) :
+    historyWeight (n+1) r = historyWeight n r * (1-redFraction n r) := by
+  unfold historyWeight redFraction
+  rw [show n+1-r=(n-r)+1 by omega,Nat.factorial_succ (n-r),Nat.factorial_succ (n+1)]
+  push_cast [Nat.cast_sub hr]
+  have hf : ((n+1).factorial:ℝ) ≠ 0 := by positivity
+  field_simp
+  ring
+
+theorem children_add {n r : ℕ} (hr : r≤n) :
+    historyWeight (n+1) r + historyWeight (n+1) (r+1) = historyWeight n r := by
+  rw [step_red,step_blue hr]; ring
+
+theorem binomial_weight {n r : ℕ} (hr : r≤n) :
+    (n.choose r:ℝ)*historyWeight n r=1/(n+1) := by
+  have h : (n.choose r:ℝ)*r.factorial*(n-r).factorial=n.factorial := by
+    exact_mod_cast Nat.choose_mul_factorial_mul_factorial hr
+  rw [historyWeight,Nat.factorial_succ]
+  push_cast
+  field_simp
+  nlinarith
+
+/-- The mass of all histories at any specified grid point is exactly 1/(n+1). -/
+theorem uniform_count {n r : ℕ} (hr : r≤n) :
+    ∑ s ∈ (Finset.univ : Finset (Fin n)).powersetCard r, historyWeight n s.card = 1/(n+1) := by
+  rw [Finset.sum_powersetCard]
+  simpa only [nsmul_eq_mul,Finset.card_univ,Fintype.card_fin] using binomial_weight hr
+
+theorem historyWeight_total (n : ℕ) :
+    ∑ s : Finset (Fin n), historyWeight n s.card = 1 := by
+  rw [← Finset.powerset_univ,Finset.sum_powerset]
+  simp only [Finset.card_univ,Fintype.card_fin]
+  rw [sum_congr rfl (fun r hr => uniform_count (show r≤n by simpa using hr))]
+  simp
+  exact mul_inv_cancel₀ (by positivity)
+
+/-- Actual probability mass function on chronological histories of n draws. -/
+def historyLaw (n : ℕ) : PMF (Finset (Fin n)) :=
+  PMF.ofFintype (fun s => ENNReal.ofReal (historyWeight n s.card)) (by
+    rw [← ENNReal.ofReal_sum_of_nonneg (fun s _ => (historyWeight_pos n s.card).le),historyWeight_total]
+    simp)
+
+theorem pure_continuations_pos (n r k : ℕ) :
+    0<historyWeight (n+k) (r+k)/historyWeight n r ∧
+    0<historyWeight (n+k) r/historyWeight n r :=
+  ⟨div_pos (historyWeight_pos ..) (historyWeight_pos ..),div_pos (historyWeight_pos ..) (historyWeight_pos ..)⟩
+
+theorem redFraction_martingale (n r : ℕ) :
+    redFraction n r * redFraction (n+1) (r+1) +
+    (1-redFraction n r) * redFraction (n+1) r = redFraction n r := by
+  simp only [redFraction,Nat.cast_succ]
+  field_simp
+  ring
+
+theorem blue_extreme (n r : ℕ) : Tendsto (fun k : ℕ => redFraction (n+k) r) atTop (𝓝 0) := by
+  have h : Tendsto (fun k : ℕ => ((n:ℝ)+2)+(k:ℝ)) atTop atTop :=
+    tendsto_atTop_add_const_left _ _ tendsto_natCast_atTop_atTop
+  simpa only [redFraction,Nat.cast_add,add_right_comm (n:ℝ) _ 2] using
+    (tendsto_const_nhds (x:=(r:ℝ)+1)).div_atTop h
+
+theorem red_extreme (n r : ℕ) : Tendsto (fun k : ℕ => redFraction (n+k) (r+k)) atTop (𝓝 1) := by
+  have h : Tendsto (fun k : ℕ => ((n:ℝ)+2)+(k:ℝ)) atTop atTop :=
+    tendsto_atTop_add_const_left _ _ tendsto_natCast_atTop_atTop
+  have hh := (tendsto_const_nhds (x:=(n:ℝ)-r+1)).div_atTop h
+  convert! (tendsto_const_nhds (x:=(1:ℝ))).sub hh using 1
+  · funext k
+    simp only [redFraction,Nat.cast_add]
+    field_simp
+    ring
+  · simp
+
+/-- Successive conditional probabilities of a prescribed continuation. -/
+def continuation (n r : ℕ) : List Bool → ℝ
+  | [] => 1
+  | true::bs => redFraction n r * continuation (n+1) (r+1) bs
+  | false::bs => (1-redFraction n r) * continuation (n+1) r bs
+
+theorem continuation_mass (n r : ℕ) (hr : r≤n) (bs : List Bool) :
+    historyWeight n r * continuation n r bs = historyWeight (n+bs.length) (r+bs.count true) := by
+  induction bs generalizing n r with
+  | nil => simp [continuation]
+  | cons b bs ih =>
+    cases b with
+    | false =>
+      rw [continuation,← mul_assoc,← step_blue hr,ih _ _ (by omega)]
+      simp [Nat.add_comm,Nat.add_left_comm]
+    | true =>
+      rw [continuation,← mul_assoc,← step_red,ih _ _ (by omega)]
+      simp [Nat.add_comm,Nat.add_left_comm]
+
+theorem continuation_pos (n r : ℕ) (hr : r≤n) (bs : List Bool) : 0<continuation n r bs := by
+  have hp := historyWeight_pos (n+bs.length) (r+bs.count true)
+  rw [← continuation_mass n r hr bs] at hp
+  exact pos_of_mul_pos_right hp (historyWeight_pos n r).le
+
+variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
+
+private theorem uniform_small {n : ℕ} {v : Ω → ℕ}
+    (hv : ∀ r, μ {ω | v ω=r} ≤ ENNReal.ofReal (1/(n+1):ℝ))
+    {t : ℝ} (ht : 0<t) :
+    μ {ω | redFraction n (v ω)<t} ≤ ENNReal.ofReal (2*t) := by
+  let j := ⌊((n:ℝ)+2)*t⌋₊
+  have hsub : {ω | redFraction n (v ω)<t} ⊆
+      ⋃ i ∈ Finset.range j, {ω | v ω=i} := by
+    intro ω hω
+    change ((v ω:ℝ)+1)/((n:ℝ)+2)<t at hω
+    have hw : (v ω:ℝ)+1<((n:ℝ)+2)*t := by
+      simpa only [mul_comm t] using (div_lt_iff₀ (by positivity : 0<(n:ℝ)+2)).mp hω
+    have hk : v ω+1≤j := Nat.le_floor (by simpa using hw.le)
+    exact Set.mem_iUnion₂.mpr ⟨v ω,Finset.mem_range.mpr (by omega),rfl⟩
+  calc
+    _ ≤ μ (⋃ i ∈ Finset.range j, {ω | v ω=i}) := measure_mono hsub
+    _ ≤ _ := measure_biUnion_finset_le _ _
+    _ ≤ ∑ _i ∈ Finset.range j, ENNReal.ofReal (1/(n+1):ℝ) := sum_le_sum (fun i _ => hv i)
+    _ = ENNReal.ofReal ((j:ℝ)*(1/(n+1):ℝ)) := by
+      rw [← ENNReal.ofReal_sum_of_nonneg (fun _ _ => by positivity)]
+      simp
+    _ ≤ _ := by
+      apply ENNReal.ofReal_le_ofReal
+      have hj : (j:ℝ) ≤ ((n:ℝ)+2)*t := Nat.floor_le (by positivity)
+      rw [← mul_div_assoc, mul_one, div_le_iff₀ (by positivity)]
+      nlinarith [(Nat.cast_nonneg n : 0≤(n:ℝ))]
+
+/-- Uniform count marginals preclude convergence of the urn proportion to zero,
+for every possible coupling on an infinite path space. -/
+theorem no_zero_limit {v : ℕ → Ω → ℕ}
+    (hv : ∀ n r, μ {ω | v n ω=r} ≤ ENNReal.ofReal (1/(n+1):ℝ)) :
+    μ {ω | Tendsto (fun n => redFraction n (v n ω)) atTop (𝓝 0)}=0 := by
+  apply le_antisymm _ bot_le
+  apply ENNReal.le_of_forall_pos_le_add
+  intro ε hε _
+  let t := (ε:ℝ)/2
+  have ht : 0<t := by dsimp [t]; positivity
+  let good := fun N => {ω | ∀ n : ℕ, N≤n → redFraction n (v n ω)<t}
+  have hmono : Monotone good := fun i j hij ω hω n hn => hω n (hij.trans hn)
+  have hsub : {ω | Tendsto (fun n => redFraction n (v n ω)) atTop (𝓝 0)} ⊆ ⋃ N, good N := by
+    intro ω hω
+    obtain ⟨N,hN⟩ := eventually_atTop.mp (hω.eventually_lt_const ht)
+    exact Set.mem_iUnion.mpr ⟨N,hN⟩
+  have hN (N) : μ (good N)≤ENNReal.ofReal (2*t) :=
+    (measure_mono (fun ω (hh : ω∈good N) => hh N le_rfl)).trans (uniform_small (hv N) ht)
+  apply (measure_mono hsub).trans
+  rw [hmono.measure_iUnion]
+  apply iSup_le
+  intro N
+  have ht' : 2*t=(ε:ℝ) := by dsimp [t]; ring
+  change μ (good N) ≤ 0 + (ε:ℝ≥0∞)
+  simpa only [ht',ENNReal.ofReal_coe_nnreal,zero_add] using hN N
+
+/-- The case of convergence to one follows by reflecting the counts. -/
+theorem no_endpoints {v : ℕ → Ω → ℕ} (hle : ∀ n ω, v n ω≤n)
+    (hv : ∀ n r, μ {ω | v n ω=r} ≤ ENNReal.ofReal (1/(n+1):ℝ)) :
+    μ {ω | Tendsto (fun n => redFraction n (v n ω)) atTop (𝓝 0) ∨
+      Tendsto (fun n => redFraction n (v n ω)) atTop (𝓝 1)}=0 := by
+  let u := fun n ω => n-v n ω
+  have hu (n r) : μ {ω | u n ω=r} ≤ ENNReal.ofReal (1/(n+1):ℝ) := by
+    by_cases hr : r≤n
+    · apply (measure_mono (t:={ω | v n ω=n-r}) ?_).trans (hv n _)
+      intro ω hω
+      change n-v n ω=r at hω
+      have := hle n ω
+      change v n ω=n-r
+      omega
+    · have he : {ω | u n ω=r}=∅ := by
+        apply Set.eq_empty_iff_forall_notMem.mpr
+        intro ω
+        change n-v n ω≠r
+        omega
+      simp [he]
+  have href (n ω) : redFraction n (u n ω) = 1-redFraction n (v n ω) := by
+    simp only [redFraction,u,Nat.cast_sub (hle n ω)]
+    field_simp
+    ring
+  have h1 : μ {ω | Tendsto (fun n => redFraction n (v n ω)) atTop (𝓝 1)}=0 := by
+    refine measure_mono_null (t:={ω | Tendsto (fun n => redFraction n (u n ω)) atTop (𝓝 0)}) ?_ (no_zero_limit hu)
+    intro ω hω
+    simp only [Set.mem_ofPred_eq,href]
+    simpa using hω.const_sub (1:ℝ)
+  exact measure_union_null (no_zero_limit hv) h1
+
+end MO286174.Polya
+end
+end
+
 theorem OMA.solution : type_of% @OMA.S_mo_286174.main := by
   constructor
   · intro Ω m μ hμ ℱ M C hC hm hb
