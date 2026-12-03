@@ -1,8 +1,8 @@
 # Research notes and Lean proofs
 
-Skywardeyes · 3 December 2026 · 36 research notes and one statement translation
+Skywardeyes · 3 December 2026 · 37 research notes and one statement translation
 
-Each row links to the original MathOverflow discussion, a research note and its formal proof. Start with the note for hypotheses, earlier work and the exact scope of verification. Four printable manuscripts also include standalone LaTeX sources.
+Each row links to the original MathOverflow discussion, a research note and its formal proof. Start with the note for hypotheses, earlier work and the exact scope of verification. Five printable manuscripts also include standalone LaTeX sources.
 
 These are public working papers prepared with OpenAI Codex assistance. Some give new arguments or bounds, some treat a subquestion, and some formalize known results. The collection makes no blanket claim of priority, peer review or acceptance by the upstream project. Credits for inherited statements, code and earlier proofs appear in the individual files.
 
@@ -26,6 +26,7 @@ Lean checks the stated formal theorem. A statement template may contain a placeh
 
 | Question | Result | Files |
 |---|---|---|
+| [498443](https://mathoverflow.net/questions/498443) | A counterexample to quasi-infinite divisibility for zero-free entire characteristic functions. The Lean proof refutes the statement contributed by TannerHurst. | [Note](https://github.com/Skywardeyes/open-math-agents/blob/research/mo-498443/research/mo-498443.md) · [Lean](https://github.com/Skywardeyes/open-math-agents/blob/research/mo-498443/proofs/mo-498443.lean) · [PDF](mo-498443.pdf) · [TeX](mo-498443.tex) |
 | [286174](https://mathoverflow.net/questions/286174) | Endpoint convergence of bounded martingales, a decomposition and a counterexample. | [Note](https://github.com/Skywardeyes/open-math-agents/blob/research/mo-286174/research/mo-286174.md) · [Lean](https://github.com/Skywardeyes/open-math-agents/blob/research/mo-286174/proofs/mo-286174.lean) · [PDF](mo-286174.pdf) · [TeX](mo-286174.tex) |
 | [491049](https://mathoverflow.net/questions/491049) | Optimal barriers for a continuous Brownian bridge, finite observations and approximation bounds. | [Note](https://github.com/Skywardeyes/open-math-agents/blob/research/mo-491049/research/mo-491049.md) · [Lean](https://github.com/Skywardeyes/open-math-agents/blob/research/mo-491049/proofs/mo-491049.lean) |
 | [8573](https://mathoverflow.net/questions/8573) | Sharp leading errors in two lattice normal approximations. | [Note](https://github.com/Skywardeyes/open-math-agents/blob/research/mo-8573/research/mo-8573.md) · [Lean](https://github.com/Skywardeyes/open-math-agents/blob/research/mo-8573/proofs/mo-8573.lean) |
