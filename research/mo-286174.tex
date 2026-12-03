@@ -1,0 +1,95 @@
+% Standalone UTF-8 source. Compile with XeLaTeX (twice) or Tectonic.
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,left=30mm,right=30mm,top=28mm,bottom=29mm,headheight=14pt,headsep=9mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,longtable,array,calc,xcolor}
+\usepackage[unicode,colorlinks,linkcolor=ink,urlcolor=link,breaklinks]{hyperref}
+\definecolor{ink}{RGB}{25,35,48}
+\definecolor{link}{RGB}{0,79,104}
+\hypersetup{pdftitle={Extreme convergence of bounded martingales},pdfauthor={Skywardeyes},pdfsubject={MathOverflow 286174. Research manuscript}}
+\urlstyle{same}
+\providecommand{\tightlist}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+\providecommand{\real}[1]{#1}
+\providecommand{\pandocbounded}[1]{#1}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{7pt}
+\renewcommand{\arraystretch}{1.15}
+\linespread{1.06}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\predisplaypenalty=10000
+\postdisplaypenalty=100
+\raggedbottom
+\makeatletter
+\def\@oddhead{\small\color{link}\itshape Extreme convergence of martingales\hfil\upshape\thepage}
+\let\@evenhead\@oddhead
+\def\@oddfoot{}
+\let\@evenfoot\@oddfoot
+\makeatother
+\begin{document}
+\thispagestyle{empty}
+{\small\sffamily\color{link}\MakeUppercase{Probability theory}\hfill\href{https://mathoverflow.net/questions/286174}{MathOverflow 286174}}\par
+{\color{link}\hrule height 0.55pt}
+\vspace{12pt}
+{\raggedright\LARGE\bfseries Extreme convergence of bounded martingales\par}
+\vspace{3pt}
+{\large Skywardeyes}\hfill{\small\itshape Research manuscript, 3 December 2026}\par
+\vspace{10pt}
+Every uniformly bounded real martingale is a countable convex combination of martingales that converge to the endpoints of their own future ranges. The original martingale can fail this endpoint condition with probability one. Both statements concern the history of the process one actually observes. \href{https://mathoverflow.net/questions/286174/has-there-been-any-study-of-the-extreme-convergence-property-for-martingales}{Julian Newman's question}
+
+\section{The future interval}\label{the-future-interval}
+
+Let \((M_n,\mathcal F_n)_{n\ge0}\) be a real martingale with \(|M_n|\le C\) almost surely for every \(n\), where \(0< C<\infty\). Numbering the first observation zero shifts all indices by one from the question. Write \(\mathcal H_n=\sigma(M_0,\ldots,M_n)\) for its observed history. Let \([a_n,b_n]\) be the smallest closed interval, given that history, which contains every later observation with conditional probability one. Extreme convergence means that almost every path satisfies at least one of
+\[
+M_{n+1}-a_n\longrightarrow0,\qquad b_n-M_{n+1}\longrightarrow0.
+\]
+
+The choice of endpoint can depend on the path. Let \(X=\lim_n M_n\) wherever the limit exists and belongs to \([-C,C]\) and set it to zero on the exceptional null set. Bounded martingale convergence gives almost sure and \(L^1\) convergence and \(M_n=\mathbb E[X\mid\mathcal F_n]=\mathbb E[X\mid\mathcal H_n]\) almost surely.
+
+There is an exact criterion. The interval \([a_n,b_n]\) is also the smallest \(\mathcal H_n\)-measurable closed interval containing \(X\) almost surely. Indeed, any band for all future observations contains their limit. Conversely, if \(a\le X\le b\) and the endpoints are known at time \(n\), then \(a\le \mathbb E[X\mid\mathcal H_j]\le b\) for all \(j> n\). Endpoints may be clipped to the deterministic bounds for this calculation. This identifies the endpoints with the conditional essential infimum and supremum of \(X\). For instance, the lower endpoint is the supremum of the rational thresholds \(t\) for which \(\mathbb P(X< t\mid\mathcal H_n)=0\), taken separately at each history. Countably many rational thresholds and times suffice to choose simultaneous versions. Since histories grow, \(a_n\) increases and \(b_n\) decreases almost surely. The criterion is therefore
+\[
+X\in\left\{\lim_n a_n,\ \lim_n b_n\right\}\quad\text{almost surely}.
+\]
+
+In particular, any process bounded by two deterministic endpoints and converging to one of them satisfies extreme convergence. On a path tending to the lower endpoint, the nonnegative lower gap is at most the distance to that deterministic endpoint. The upper-endpoint argument is the same. Newman already points to two-valued limits in the motivation for the question.
+
+\section{A universal decomposition}\label{a-universal-decomposition}
+
+Put \(U=(X+C)/(2C)\). Represent \(U\) by measurable binary digits \(d_k(U)\in\{0,1\}\) with weights \(2^{-k}\) for \(k=1,2,\ldots\). Use the terminating expansion at interior dyadic rationals and use all ones at \(U=1\). Define
+\[
+Z_k=C\bigl(2d_k(U)-1\bigr),\qquad N_n^k=\mathbb E[Z_k\mid\mathcal F_n].
+\]
+
+The integrable terminal variable \(Z_k\) is measurable for \(\sigma(\bigcup_n\mathcal F_n)\). By Lévy's upward theorem, the closed martingale \(N^k\) converges almost surely to \(Z_k\). Choose its versions clipped to \([-C,C]\). This preserves the conditional-expectation identities and gives an everywhere bounded family. For each fixed label, apply the preceding endpoint argument to the natural history of \emph{that component}. More explicitly, when \(N_n^k\) is strictly inside the two endpoints, both terminal signs have positive conditional probability given its own history. When it has attained an endpoint, the conditional terminal value is already fixed. Its least future interval is respectively \([-C,C]\) or the singleton consisting of the attained endpoint.
+
+Binary expansion gives \(X=\sum_{k\ge1}2^{-k}Z_k\). Conditional expectation commutes with this bounded series. For all times simultaneously, almost surely,
+\[
+M_n=\sum_{k=1}^{\infty}2^{-k}N_n^k,\qquad
+\left|M_n-\sum_{k=1}^{r}2^{-k}N_n^k\right|\le C\,2^{-r}.
+\]
+
+Putting mass \(2^{-k}\) at each positive integer gives the parameter probability space in Newman's definition. The index is countable, so measurability of every slice gives joint measurability in the label and the time-\(n\) information. All components use the original filtration for the martingale identity.
+
+The error constant is optimal among schemes that encode the terminal value with \(r\) binary coordinates. Any decoder can produce at most \(2^r\) real values. Place \(2^r+1\) equally spaced test values on \([-C,C]\), including both endpoints. Two test values that use the same decoded value have separation at least \(2C/2^r\), so at least one has error at least \(C/2^r\). The grid is realized by a bounded martingale that reveals its terminal value at time zero. This lower bound uses two-point terminal coordinates.
+
+\section{Two counterexamples}\label{two-counterexamples}
+
+\textbf{Delayed revelation.} Fix \(0< p<1\). Choose an integer \(J\ge0\) with probabilities \(p(1-p)^j\) and an independent fair sign. When \(J=0\), keep the process zero forever. Otherwise reveal the sign at time \(J\) and keep that value. Given an unrevealed history, the two possible nonzero next increments have equal probabilities. Given a revealed history, the next increment vanishes. Hence the coordinate process is a bounded martingale in its natural filtration. At every unrevealed history the two signs are still possible at the next observation, so the least future interval is \([-1,1]\). On an eternally zero path both gaps are one. Every other path eventually reaches a singleton interval. The failure probability is exactly \(p\).
+
+\newpage
+\textbf{Failure with probability one.} In the classical Pólya urn, begin with one ball of each of two colors. Each draw returns the sampled ball and adds another of its color. Write \(S_n\) for the number of red draws so far. The red fraction \(M_n=(1+S_n)/(n+2)\) is a martingale, and its history records the draws. From every finite history, arbitrarily long all-red and all-blue continuations each have positive probability. Their fractions approach the two endpoints, so the least interval for all future observations is always \([0,1]\). The classical limit of the fraction is uniform on that interval. It lies strictly inside almost surely, so both gap tests fail almost surely. For an elementary check of the limit law, the probability of any specified length-\(n\) word containing \(s\) red draws is \(s!(n-s)!/(n+1)!\). Thus \(S_n\) is uniform on \(\{0,\ldots,n\}\), and the equally spaced marginal laws of the almost surely convergent fractions tend to the uniform law. \href{https://staff.math.su.se/daniel.ahlberg/notes-urns.pdf}{Daniel Ahlberg's account of Pólya's urn}
+
+\section{Sources and verification}\label{sources-and-verification}
+
+The decomposition uses standard bounded martingale convergence, conditional expectation and binary expansion. The measure-valued martingale literature describes the related construction in which evaluating a conditional law on each measurable set gives a scalar martingale. Here the sets are the binary digit events of the terminal value. Newman's motivation also mentions random circle homeomorphisms. The result here answers the two martingale questions and supplies no dynamical hypothesis on those homeomorphisms. \href{https://arxiv.org/abs/1708.07071}{Beiglböck, Cox, Huesmann and Källblad, \emph{Measure-valued martingales and optimality of Bass-type solutions to the Skorokhod Embedding Problem}, §2, arXiv:1708.07071} \textperiodcentered{} \href{https://arxiv.org/abs/1412.8618}{Malicet, \emph{Random walks on Homeo(S\textsuperscript{1})}, arXiv:1412.8618}
+
+The Lean proof constructs the countable mixing probability, everywhere bounded jointly measurable versions, and the least future intervals of the components. It verifies the decomposition, the criterion using the limiting conditional endpoints, the delayed-revelation counterexample and the optimal binary truncation bound. For the Pólya example, Lean checks the finite-history masses and uniform count distribution, positivity of the two extreme continuations, their endpoint limits, and a null-probability theorem for endpoint convergence in any realization with those marginals. The passage from the consistent finite Pólya histories to an infinite path law uses the classical urn construction in the account cited above. \href{https://github.com/Skywardeyes/open-math-agents/blob/research/mo-286174/statements/mo-286174.lean}{Formal statement} \textperiodcentered{} \href{https://github.com/Skywardeyes/open-math-agents/blob/research/mo-286174/proofs/mo-286174.lean}{Lean proof}
+
+The companion program takes a finite conditional distribution and computes its endpoint-component means with exact rational arithmetic. With terminal values \(0,1\) of conditional probabilities \(2/3,1/3\), use \texttt{python\ mo-286174.py\ -\/-bits\ 3\ 0:2/3\ 1:1/3}. The three-bit approximation is \(3/8\), the exact mean is \(1/3\), and the actual error \(1/24\) lies below the certified bound \(1/8\). For negative positional values, place \texttt{-\/-} before the first value. \href{https://github.com/Skywardeyes/open-math-agents/blob/research/mo-286174/research/mo-286174.py}{Reference program}
+
+OpenAI Codex assisted with the mathematical arguments, Lean formalization, reference program and preparation of this article.
+
+\par\smallskip\noindent{\small\color{link}\textsf{Repository}\quad\texttt{Skywardeyes/open-math-agents}\quad\textsf{Branch}\quad\texttt{research/mo-286174}}
+\end{document}
